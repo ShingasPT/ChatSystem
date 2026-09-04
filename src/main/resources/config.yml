@@ -1,0 +1,14 @@
+Prefix: '<dark_gray>[</dark_gray><yellow>ChatSystem<dark_gray>]</dark_gray>'
+
+Database:
+    host: 'localhost'
+    port: 3306
+    name: 'minecraft'
+    username: 'root'
+    password: 'change-me'
+    table: 'chatsystem_nicknames'
+
+Chat:
+    enable: '<prefix> <red>Chat has been enabled by <player>'
+    disable: '<prefix> <red>Chat has been disabled by <player>'
+    disabledMessage: '<prefix> <red>Chat is currently disabled.'
