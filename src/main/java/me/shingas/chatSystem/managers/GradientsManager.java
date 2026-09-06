@@ -41,7 +41,7 @@ public class GradientsManager implements Listener {
     private final CustomConfig gradientsConfig;
     private final NickDataManager nickDataManager;
 
-    private final Map<String, GradientData> gradients = new LinkedHashMap<>();
+    private volatile Map<String, GradientData> gradients = Map.of();
 
     public GradientsManager(
             JavaPlugin plugin,
@@ -55,8 +55,8 @@ public class GradientsManager implements Listener {
         loadGradients();
 
         plugin.getServer()
-                .getPluginManager()
-                .registerEvents(this, plugin);
+            .getPluginManager()
+            .registerEvents(this, plugin);
     }
 
     // --------------------------------------------------
@@ -64,7 +64,7 @@ public class GradientsManager implements Listener {
     // --------------------------------------------------
 
     public void loadGradients() {
-        gradients.clear();
+        Map<String, GradientData> loadedGradients = new LinkedHashMap<>();
 
         ConfigurationSection section =
                 gradientsConfig.get().getConfigurationSection("Gradients");
@@ -113,7 +113,7 @@ public class GradientsManager implements Listener {
                 material = Material.PAPER;
             }
 
-            gradients.put(
+            loadedGradients.put(
                     key,
                     new GradientData(
                             key,
@@ -125,6 +125,8 @@ public class GradientsManager implements Listener {
                     )
             );
         }
+
+        gradients = Collections.unmodifiableMap(loadedGradients);
     }
 
     public GradientData getGradientById(String id) {

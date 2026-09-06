@@ -7,7 +7,6 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -18,6 +17,7 @@ import me.shingas.chatSystem.data.ChatPerm;
 import me.shingas.chatSystem.utils.MM;
 import me.shingas.chatSystem.utils.PlaceholderUtil;
 import me.shingas.chatSystem.utils.Placeholders;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Optional;
 import java.util.Set;
@@ -33,16 +33,16 @@ public class ChatManager implements Listener {
 
     private final GradientsManager gradientsManager;
     private final NickDataManager nickDataManager;
-    private final FileConfiguration config;
+    private final JavaPlugin plugin;
 
     public ChatManager(
             GradientsManager gradientsManager,
             NickDataManager nickDataManager,
-            FileConfiguration config
+            JavaPlugin plugin
     ) {
         this.gradientsManager = gradientsManager;
         this.nickDataManager = nickDataManager;
-        this.config = config;
+        this.plugin = plugin;
     }
 
     @EventHandler
@@ -54,8 +54,8 @@ public class ChatManager implements Listener {
         // --------------------------------------------------
 
         if (!ChatCMD.isChatOn() && !Perms.has(player, ChatPerm.CHAT_BYPASS)) {
-            String prefix = config.getString("Prefix");
-            String msg = config.getString("Chat.disabledMessage");
+            String prefix = plugin.getConfig().getString("Prefix");
+            String msg = plugin.getConfig().getString("Chat.disabledMessage");
 
             player.sendMessage(
                 MM.mm(

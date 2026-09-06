@@ -14,6 +14,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.2.build.+")
     compileOnly("me.clip:placeholderapi:2.12.2")
     implementation("com.mysql:mysql-connector-j:9.2.0")
+    implementation("com.zaxxer:HikariCP:6.3.0")
 }
 
 java {

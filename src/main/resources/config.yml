@@ -7,6 +7,17 @@ Database:
     username: 'root'
     password: 'change-me'
     table: 'chatsystem_nicknames'
+    gradientSync:
+        # Use 'publish' on the main server
+        # and 'consume' on backend servers.
+        mode: 'disabled'
+        table: 'chatsystem_gradients'
+    pool:
+        maximumSize: 5
+        minimumIdle: 1
+        connectionTimeout: 5000
+        idleTimeout: 600000
+        maxLifetime: 1800000
 
 Chat:
     enable: '<prefix> <red>Chat has been enabled by <player>'

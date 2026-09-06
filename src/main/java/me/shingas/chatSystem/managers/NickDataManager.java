@@ -1,11 +1,11 @@
 package me.shingas.chatSystem.managers;
 
 import me.shingas.chatSystem.data.NickEntry;
+import me.shingas.chatSystem.data.DatabaseManager;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -17,25 +17,18 @@ import java.util.UUID;
 public class NickDataManager {
 
     private final JavaPlugin plugin;
-    private final String jdbcUrl;
-    private final String username;
-    private final String password;
+    private final DatabaseManager databaseManager;
     private final String table;
+    private boolean closed;
 
-    public NickDataManager(JavaPlugin plugin) {
+    public NickDataManager(JavaPlugin plugin, DatabaseManager databaseManager) {
         this.plugin = plugin;
+        this.databaseManager = databaseManager;
 
         FileConfiguration config = plugin.getConfig();
-        String host = config.getString("Database.host", "localhost");
-        int port = config.getInt("Database.port", 3306);
-        String database = config.getString("Database.name", "minecraft");
-        this.username = config.getString("Database.username", "root");
-        this.password = config.getString("Database.password", "");
         this.table = validateTableName(
                 config.getString("Database.table", "chatsystem_nicknames")
         );
-        this.jdbcUrl = "jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8";
 
         initializeDatabase();
     }
@@ -60,7 +53,7 @@ public class NickDataManager {
     }
 
     private Connection openConnection() throws SQLException {
-        return DriverManager.getConnection(jdbcUrl, username, password);
+        return databaseManager.getConnection();
     }
 
     public synchronized void load() {
@@ -73,6 +66,10 @@ public class NickDataManager {
     }
 
     public synchronized String getNickText(UUID uuid) {
+        if (closed) {
+            return "";
+        }
+
         String sql = "SELECT nick_text FROM " + table + " WHERE uuid = ?";
         try (Connection connection = openConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -86,6 +83,8 @@ public class NickDataManager {
     }
 
     public synchronized void setNickText(UUID uuid, String text) {
+        ensureOpen();
+
         String sql = """
                 INSERT INTO %s (uuid, nick_text, selected_gradient)
                 VALUES (?, ?, 'none')
@@ -100,6 +99,10 @@ public class NickDataManager {
     }
 
     public synchronized String getSelectedGradient(UUID uuid) {
+        if (closed) {
+            return "none";
+        }
+
         String sql = "SELECT selected_gradient FROM " + table + " WHERE uuid = ?";
         try (Connection connection = openConnection();
              PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -113,6 +116,8 @@ public class NickDataManager {
     }
 
     public synchronized void setSelectedGradient(UUID uuid, String gradientId) {
+        ensureOpen();
+
         String sql = """
                 INSERT INTO %s (uuid, nick_text, selected_gradient)
                 VALUES (?, '', ?)
@@ -181,11 +186,16 @@ public class NickDataManager {
     }
 
     public synchronized void resetNickData(UUID uuid) {
+        ensureOpen();
         upsert(uuid, "", "none");
     }
 
     public synchronized Map<UUID, NickEntry> getEntries() {
         Map<UUID, NickEntry> result = new HashMap<>();
+        if (closed) {
+            return result;
+        }
+
         String sql = "SELECT uuid, nick_text, selected_gradient FROM " + table;
 
         try (Connection connection = openConnection();
@@ -211,6 +221,16 @@ public class NickDataManager {
         }
 
         return result;
+    }
+
+    public synchronized void close() {
+        closed = true;
+    }
+
+    private void ensureOpen() {
+        if (closed) {
+            throw new IllegalStateException("Nickname data manager is closed.");
+        }
     }
 
     private IllegalStateException databaseException(String action, SQLException cause) {
