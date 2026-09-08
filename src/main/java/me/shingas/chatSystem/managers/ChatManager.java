@@ -221,39 +221,37 @@ public class ChatManager implements Listener {
             return "";
         }
 
+        // Selected preset gradients apply to every player who still has
+        // permission for that preset, not only administrators.
+        String gradientValue = nickDataManager.getSelectedGradient(
+                player.getUniqueId()
+        );
+
+        if (gradientValue != null
+                && !gradientValue.equalsIgnoreCase("none")) {
+
+            GradientData gradient = gradientsManager.getGradientById(
+                    gradientValue
+            );
+
+            if (gradient != null
+                    && hasGradientPermission(player, gradient)) {
+
+                return "<gradient:"
+                        + gradient.gradientStart()
+                        + ":"
+                        + gradient.gradientEnd()
+                        + ">"
+                        + rawMessage
+                        + "</gradient>";
+            }
+        }
+
         // --------------------------------------------------
         // ADMIN CHAT
         // --------------------------------------------------
 
         if (Perms.has(player, ChatPerm.ADMIN)) {
-
-            String gradientValue =
-                    nickDataManager.getSelectedGradient(
-                            player.getUniqueId()
-                    );
-
-            // If the player has a selected preset gradient,
-            // apply it to their chat message too.
-            if (gradientValue != null
-                    && !gradientValue.equalsIgnoreCase("none")) {
-
-                GradientData gradient =
-                        gradientsManager.getGradientById(
-                                gradientValue
-                        );
-
-                if (gradient != null
-                        && hasGradientPermission(player, gradient)) {
-
-                    return "<gradient:"
-                            + gradient.gradientStart()
-                            + ":"
-                            + gradient.gradientEnd()
-                            + ">"
-                            + rawMessage
-                            + "</gradient>";
-                }
-            }
 
             // Admin without a selected gradient:
             // allow full MiniMessage.
@@ -302,7 +300,7 @@ public class ChatManager implements Listener {
 
         // Otherwise use:
         //
-        // vsmp.nick.gradients.<gradient-id>
+        // chatsystem.gradients.<gradient-id>
         //
         return Perms.has(player, ChatPerm.GRADIENT_PRESET, gradient.id());
     }
@@ -402,7 +400,7 @@ public class ChatManager implements Listener {
         // NORMAL COLORS
         //
         // Permission:
-        // vsmp.nick.color
+        // chatsystem.nick.color
         // --------------------------------------------------
 
         // Hex colors require the aggregate color permission.
@@ -428,10 +426,10 @@ public class ChatManager implements Listener {
         // GRADIENTS
         //
         // Permission:
-        // vsmp.nick.gradient
+        // chatsystem.nick.gradients
         //
         // This is DIFFERENT from:
-        // vsmp.nick.gradients.<id>
+        // chatsystem.gradients.<id>
         // --------------------------------------------------
 
         if (!Perms.has(player, ChatPerm.GRADIENT)) {
@@ -451,7 +449,7 @@ public class ChatManager implements Listener {
         // BOLD
         //
         // Permission:
-        // vsmp.nick.format.bold
+        // chatsystem.nick.format.bold
         // --------------------------------------------------
 
         if (!Perms.has(player, ChatPerm.FORMAT)
@@ -466,7 +464,7 @@ public class ChatManager implements Listener {
         // ITALIC
         //
         // Permission:
-        // vsmp.nick.format.italic
+        // chatsystem.nick.format.italic
         // --------------------------------------------------
 
         if (!Perms.has(player, ChatPerm.FORMAT)

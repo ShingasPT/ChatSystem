@@ -1,21 +1,32 @@
 package me.shingas.chatSystem.utils;
 
 import me.clip.placeholderapi.expansion.PlaceholderExpansion;
+import me.shingas.chatSystem.data.GradientData;
+import me.shingas.chatSystem.managers.GradientsManager;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
 import me.shingas.chatSystem.managers.NickDataManager;
+import me.shingas.chatSystem.commands.NickCMD;
 
 public class ChatSystemExpansion extends PlaceholderExpansion {
 
     private final NickDataManager nickDataManager;
+    private final GradientsManager gradientsManager;
+    private final String identifier;
 
-    public ChatSystemExpansion(NickDataManager nickDataManager) {
+    public ChatSystemExpansion(
+            NickDataManager nickDataManager,
+            GradientsManager gradientsManager,
+            String identifier
+    ) {
         this.nickDataManager = nickDataManager;
+        this.gradientsManager = gradientsManager;
+        this.identifier = identifier;
     }
 
     @Override
     public @NotNull String getIdentifier() {
-        return "chatsystem";
+        return identifier;
     }
 
     @Override
@@ -41,10 +52,10 @@ public class ChatSystemExpansion extends PlaceholderExpansion {
             String nick = nickDataManager.getNickText(player.getUniqueId());
 
             if (nick == null || nick.isBlank()) {
-                return player.getName();
+                nick = player.getName();
             }
 
-            return nick;
+            return applySelectedPreset(player, nick);
         }
 
         if (params.equalsIgnoreCase("gradient")
@@ -53,5 +64,40 @@ public class ChatSystemExpansion extends PlaceholderExpansion {
         }
 
         return null;
+    }
+
+    private String applySelectedPreset(Player player, String nick) {
+        String selected = nickDataManager.getSelectedGradient(
+                player.getUniqueId()
+        );
+
+        if (selected == null || selected.equalsIgnoreCase("none")) {
+            return nick;
+        }
+
+        GradientData gradient = gradientsManager.getGradientById(selected);
+        if (gradient == null
+                || !gradientsManager.hasGradientPermission(player, gradient)) {
+            return nick;
+        }
+
+        return "<gradient:"
+                + gradient.gradientStart()
+                + ":"
+                + gradient.gradientEnd()
+                + ">"
+                + stripColorAndGradientTags(nick)
+                + "</gradient>";
+    }
+
+    private String stripColorAndGradientTags(String input) {
+        String result = input.replaceAll("(?i)</?gradient(?::[^>]*)?>", "");
+        result = result.replaceAll("(?i)</?#[0-9a-f]{6}>", "");
+
+        for (String color : NickCMD.VALID_COLORS) {
+            result = result.replaceAll("(?i)</?" + color + ">", "");
+        }
+
+        return result;
     }
 }

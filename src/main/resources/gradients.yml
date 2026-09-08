@@ -4,16 +4,16 @@ Gradients:
     item: KELP
     gradientStart: '#5fffb2'
     gradientEnd: '#00c98b'
-    permission: vsmp.gradients.minty
+    permission: chatsystem.gradients.minty
   sunset_gradient:
     name: Sunset Gradient
     item: BLAZE_POWDER
     gradientStart: '#ff9a3c'
     gradientEnd: '#ff4e7a'
-    permission: vsmp.gradients.sunset
+    permission: chatsystem.gradients.sunset
   ocean_gradient:
     name: Ocean Gradient
     item: HEART_OF_THE_SEA
     gradientStart: '#5896DB'
     gradientEnd: '#AEB5EF'
-    permission: vsmp.gradients.ocean
+    permission: chatsystem.gradients.ocean

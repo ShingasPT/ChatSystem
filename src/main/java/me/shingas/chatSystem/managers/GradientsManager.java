@@ -97,7 +97,7 @@ public class GradientsManager implements Listener {
             String permission =
                     gradientSection.getString(
                             "permission",
-                            "vsmp.chat.gradients." + key
+                            "chatsystem.gradients." + key
                     );
 
             Material material =
@@ -444,7 +444,7 @@ public class GradientsManager implements Listener {
             return player.hasPermission(explicit);
         }
 
-        return Perms.has(player, ChatPerm.GRADIENTS, gradient.id());
+        return Perms.has(player, ChatPerm.GRADIENT_PRESET, gradient.id());
     }
 
     public String getGradientPermissionNode(

@@ -38,7 +38,7 @@ public class ChatCMD implements BasicCommand {
 
     @Override
     public @Nullable String permission() {
-        return "vsmp.command.chat";
+        return "chatsystem.command.chat";
     }
 
     public static boolean isChatOn() { return chatOn; }

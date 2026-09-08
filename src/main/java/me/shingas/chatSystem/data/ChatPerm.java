@@ -14,9 +14,9 @@ public enum ChatPerm {
     FORMAT("chatsystem.nick.format"),
     FORMAT_SPECIFIC("chatsystem.nick.format.%s"),
 
-    GRADIENT("chatsystem.nick.gradient"),
-    GRADIENTS("chatsystem.nick.gradients"),
-    GRADIENT_PRESET("chatsystem.nick.gradients.%s"),
+    GRADIENT("chatsystem.nick.gradients"),
+    GRADIENTS("chatsystem.gradients"),
+    GRADIENT_PRESET("chatsystem.gradients.%s"),
 
     ADMIN("chatsystem.nick.admin");
 

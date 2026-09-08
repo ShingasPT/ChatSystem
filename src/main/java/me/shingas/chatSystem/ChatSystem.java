@@ -66,7 +66,11 @@ public final class ChatSystem extends JavaPlugin {
         });
 
         if (getServer().getPluginManager().isPluginEnabled("PlaceholderAPI")) {
-            new ChatSystemExpansion(nickDataManager).register();
+            new ChatSystemExpansion(
+                    nickDataManager,
+                    gradientsManager,
+                    "chatsystem"
+            ).register();
         }
 
         getLogger().info("ChatGradients has started.");
