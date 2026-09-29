@@ -4,6 +4,7 @@ import io.papermc.paper.command.brigadier.BasicCommand;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import me.shingas.chatSystem.utils.MM;
 import me.shingas.chatSystem.utils.Placeholders;
+import me.shingas.chatSystem.utils.Prefixes;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -22,7 +23,6 @@ public class ChatCMD implements BasicCommand {
     public void execute(CommandSourceStack ctx, String[] args) {
 
         CommandSender sender = ctx.getSender();
-        String prefix = plugin.getConfig().getString("Prefix");
 
         chatOn = !chatOn;
         String msg = chatOn
@@ -30,7 +30,7 @@ public class ChatCMD implements BasicCommand {
                 : plugin.getConfig().getString("Chat.disable");
         Bukkit.broadcast(MM.mm(
                 msg,
-                Placeholders.p("prefix", prefix),
+                Placeholders.p("prefix", Prefixes.PREFIX),
                 Placeholders.p("player", sender.getName())
         ));
 

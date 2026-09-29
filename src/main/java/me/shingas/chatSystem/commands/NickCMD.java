@@ -53,7 +53,6 @@ public class NickCMD implements BasicCommand {
 
         String sub = args[0].toLowerCase();
 
-        // ✅ Admin
         if (sub.equals("set") && args.length >= 3 && Perms.has(sender, ChatPerm.ADMIN)) {
             Player target = Bukkit.getPlayerExact(args[1]);
             if (target != null) {

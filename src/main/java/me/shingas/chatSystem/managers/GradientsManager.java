@@ -22,6 +22,7 @@ import me.shingas.chatSystem.data.CustomConfig;
 import me.shingas.chatSystem.data.GradientData;
 import me.shingas.chatSystem.utils.MM;
 import me.shingas.chatSystem.utils.Placeholders;
+import me.shingas.chatSystem.utils.Prefixes;
 
 import java.util.*;
 
@@ -352,7 +353,7 @@ public class GradientsManager implements Listener {
             return;
         }
 
-        String prefix = prefix();
+        String prefix = Prefixes.PREFIX;
 
         // Remove selected gradient
         if (slot == REMOVE_SLOT) {
@@ -463,11 +464,6 @@ public class GradientsManager implements Listener {
     // --------------------------------------------------
     // Utilities
     // --------------------------------------------------
-
-    private String prefix() {
-        return plugin.getConfig()
-                .getString("Prefix", "");
-    }
 
     private String escapeMiniMessage(String text) {
 

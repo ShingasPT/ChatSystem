@@ -1,10 +1,18 @@
-Prefix: '<dark_gray>[</dark_gray><yellow>ChatSystem<dark_gray>]</dark_gray>'
+# Storage method:
+#   DATABASE - persist nicknames only in MySQL
+#   JSON     - persist nicknames only in a local JSON flat-file (nicks.json)
+#   BOTH     - persist in MySQL AND a local JSON file. MySQL is the primary
+#              storage and the JSON file is a safe backup that is used
+#              automatically whenever MySQL is unavailable.
+storage:
+    method: "JSON"
+    json-file: "nicks.json"
 
 Database:
-    host: 'localhost'
+    host: 'change-me'
     port: 3306
-    name: 'minecraft'
-    username: 'root'
+    name: 'change-me'
+    username: 'change-me'
     password: 'change-me'
     table: 'chatsystem_nicknames'
     gradientSync:

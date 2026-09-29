@@ -17,6 +17,7 @@ import me.shingas.chatSystem.data.ChatPerm;
 import me.shingas.chatSystem.utils.MM;
 import me.shingas.chatSystem.utils.PlaceholderUtil;
 import me.shingas.chatSystem.utils.Placeholders;
+import me.shingas.chatSystem.utils.Prefixes;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.Optional;
@@ -54,13 +55,12 @@ public class ChatManager implements Listener {
         // --------------------------------------------------
 
         if (!ChatCMD.isChatOn() && !Perms.has(player, ChatPerm.CHAT_BYPASS)) {
-            String prefix = plugin.getConfig().getString("Prefix");
             String msg = plugin.getConfig().getString("Chat.disabledMessage");
 
             player.sendMessage(
                 MM.mm(
                     msg,
-                    Placeholders.p("prefix", prefix)
+                    Placeholders.p("prefix", Prefixes.PREFIX)
                 )
             );
 
@@ -90,11 +90,13 @@ public class ChatManager implements Listener {
                 "%luckperms_suffix%"
         );
 
-        if (prefixRaw == null) {
+        // PlaceholderAPI (or the LuckPerms expansion) may be missing, in which
+        // case the raw "%luckperms_...%" text comes back unresolved.
+        if (prefixRaw == null || prefixRaw.contains("%")) {
             prefixRaw = "";
         }
 
-        if (suffixRaw == null) {
+        if (suffixRaw == null || suffixRaw.contains("%")) {
             suffixRaw = "";
         }
 
@@ -247,35 +249,21 @@ public class ChatManager implements Listener {
             }
         }
 
-        // --------------------------------------------------
-        // ADMIN CHAT
-        // --------------------------------------------------
-
         if (Perms.has(player, ChatPerm.ADMIN)) {
-
-            // Admin without a selected gradient:
-            // allow full MiniMessage.
             return rawMessage;
         }
 
-        // --------------------------------------------------
-        // NON-ADMIN CHAT
-        // --------------------------------------------------
-
-        // Strip all MiniMessage from regular chat messages.
         String plain =
                 PlainTextComponentSerializer.plainText().serialize(
                         MiniMessage.miniMessage().deserialize(rawMessage)
                 );
 
-        // White chat permission
         if (Perms.has(player, ChatPerm.WHITE_CHAT)) {
             return "<white>"
                     + plain
                     + "</white>";
         }
 
-        // Default gray
         return "<gray>"
                 + plain
                 + "</gray>";

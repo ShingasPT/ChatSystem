@@ -5,5 +5,4 @@ api-version: '26.2'
 folia-supported: true
 authors: [ Shingas ]
 description: Chat formatting, nicknames and gradient name selection.
-depend: [ "PlaceholderAPI" ]
-softdepend: [ "LuckPerms" ]
+softdepend: [ "PlaceholderAPI", "LuckPerms" ]

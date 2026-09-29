@@ -1,68 +1,88 @@
 package me.shingas.chatSystem.managers;
 
-import me.shingas.chatSystem.data.NickEntry;
 import me.shingas.chatSystem.data.DatabaseManager;
-import org.bukkit.configuration.file.FileConfiguration;
+import me.shingas.chatSystem.data.DatabaseNickDataStore;
+import me.shingas.chatSystem.data.JsonNickDataStore;
+import me.shingas.chatSystem.data.NickDataStore;
+import me.shingas.chatSystem.data.NickEntry;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 public class NickDataManager {
 
+    public enum Mode {
+        DATABASE,
+        JSON,
+        BOTH;
+
+        public static Mode parse(String value) {
+            try {
+                return Mode.valueOf(value.trim().toUpperCase());
+            } catch (IllegalArgumentException | NullPointerException exception) {
+                return BOTH;
+            }
+        }
+    }
+
     private final JavaPlugin plugin;
-    private final DatabaseManager databaseManager;
-    private final String table;
+    private final Mode mode;
+    private final NickDataStore databaseStore;
+    private final NickDataStore jsonStore;
+    private boolean databaseFailed;
     private boolean closed;
 
     public NickDataManager(JavaPlugin plugin, DatabaseManager databaseManager) {
         this.plugin = plugin;
-        this.databaseManager = databaseManager;
+        this.mode = Mode.parse(plugin.getConfig().getString("storage.method", "BOTH"));
 
-        FileConfiguration config = plugin.getConfig();
-        this.table = validateTableName(
-                config.getString("Database.table", "chatsystem_nicknames")
-        );
-
-        initializeDatabase();
-    }
-
-    private void initializeDatabase() {
-        String sql = """
-                CREATE TABLE IF NOT EXISTS %s (
-                    uuid CHAR(36) NOT NULL PRIMARY KEY,
-                    nick_text VARCHAR(255) NOT NULL DEFAULT '',
-                    selected_gradient VARCHAR(100) NOT NULL DEFAULT 'none',
-                    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-                        ON UPDATE CURRENT_TIMESTAMP
-                ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci
-                """.formatted(table);
-
-        try (Connection connection = openConnection();
-             Statement statement = connection.createStatement()) {
-            statement.executeUpdate(sql);
-        } catch (SQLException exception) {
-            throw databaseException("initialize nickname database", exception);
+        NickDataStore database = null;
+        if (mode != Mode.JSON) {
+            try {
+                database = new DatabaseNickDataStore(plugin, databaseManager);
+            } catch (RuntimeException exception) {
+                if (mode == Mode.DATABASE) {
+                    throw exception;
+                }
+                databaseFailed = true;
+                plugin.getLogger().severe(
+                        "Could not initialize the nickname database: " + exception.getMessage());
+                plugin.getLogger().severe(
+                        "Using the local JSON backup. Restart the server once the database is available.");
+            }
         }
-    }
+        this.databaseStore = database;
+        this.jsonStore = new JsonNickDataStore(plugin);
 
-    private Connection openConnection() throws SQLException {
-        return databaseManager.getConnection();
+        load();
     }
 
     public synchronized void load() {
-        // Data is read from MySQL for each request so multiple proxy backends
-        // always see the latest nickname and gradient selection.
+        if (closed) {
+            return;
+        }
+
+        if (databaseStore != null) {
+            databaseStore.load();
+        }
+        if (mode != Mode.DATABASE) {
+            jsonStore.load();
+        }
     }
 
     public synchronized void save() {
-        // Writes are persisted immediately by setNickText/setSelectedGradient.
+        if (closed) {
+            return;
+        }
+
+        if (databaseStore != null) {
+            databaseStore.save();
+        }
+        if (mode != Mode.DATABASE) {
+            jsonStore.save();
+        }
     }
 
     public synchronized String getNickText(UUID uuid) {
@@ -70,32 +90,43 @@ public class NickDataManager {
             return "";
         }
 
-        String sql = "SELECT nick_text FROM " + table + " WHERE uuid = ?";
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, uuid.toString());
-            try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? result.getString("nick_text") : "";
+        switch (mode) {
+            case DATABASE -> {
+                return databaseStore.getNickText(uuid);
             }
-        } catch (SQLException exception) {
-            throw databaseException("load nickname for " + uuid, exception);
+            case JSON -> {
+                return jsonStore.getNickText(uuid);
+            }
+            default -> {
+                if (databaseStore == null) {
+                    return jsonStore.getNickText(uuid);
+                }
+                try {
+                    String text = databaseStore.getNickText(uuid);
+                    databaseFailed = false;
+                    if (text != null && !text.isBlank()) {
+                        return text;
+                    }
+                    return jsonStore.getNickText(uuid);
+                } catch (RuntimeException exception) {
+                    markDatabaseFailed(exception, "read nickname for " + uuid);
+                    return jsonStore.getNickText(uuid);
+                }
+            }
         }
     }
 
     public synchronized void setNickText(UUID uuid, String text) {
         ensureOpen();
 
-        String sql = """
-                INSERT INTO %s (uuid, nick_text, selected_gradient)
-                VALUES (?, ?, 'none')
-                ON DUPLICATE KEY UPDATE nick_text = VALUES(nick_text)
-                """.formatted(table);
-        executeUpdate(
-                sql,
-                uuid,
-                text == null ? "" : text,
-                "save nickname for " + uuid
-        );
+        switch (mode) {
+            case DATABASE -> databaseStore.setNickText(uuid, text);
+            case JSON -> jsonStore.setNickText(uuid, text);
+            default -> {
+                writeToDatabase(() -> databaseStore.setNickText(uuid, text));
+                writeToJson(() -> jsonStore.setNickText(uuid, text));
+            }
+        }
     }
 
     public synchronized String getSelectedGradient(UUID uuid) {
@@ -103,128 +134,94 @@ public class NickDataManager {
             return "none";
         }
 
-        String sql = "SELECT selected_gradient FROM " + table + " WHERE uuid = ?";
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, uuid.toString());
-            try (ResultSet result = statement.executeQuery()) {
-                return result.next() ? result.getString("selected_gradient") : "none";
+        switch (mode) {
+            case DATABASE -> {
+                return databaseStore.getSelectedGradient(uuid);
             }
-        } catch (SQLException exception) {
-            throw databaseException("load gradient for " + uuid, exception);
+            case JSON -> {
+                return jsonStore.getSelectedGradient(uuid);
+            }
+            default -> {
+                if (databaseStore == null) {
+                    return jsonStore.getSelectedGradient(uuid);
+                }
+                try {
+                    String value = databaseStore.getSelectedGradient(uuid);
+                    databaseFailed = false;
+                    if (!"none".equalsIgnoreCase(value)) {
+                        return value;
+                    }
+                    return jsonStore.getSelectedGradient(uuid);
+                } catch (RuntimeException exception) {
+                    markDatabaseFailed(exception, "read gradient for " + uuid);
+                    return jsonStore.getSelectedGradient(uuid);
+                }
+            }
         }
     }
 
     public synchronized void setSelectedGradient(UUID uuid, String gradientId) {
         ensureOpen();
 
-        String sql = """
-                INSERT INTO %s (uuid, nick_text, selected_gradient)
-                VALUES (?, '', ?)
-                ON DUPLICATE KEY UPDATE selected_gradient = VALUES(selected_gradient)
-                """.formatted(table);
-        executeUpdate(
-                sql,
-                uuid,
-                gradientId == null || gradientId.isBlank() ? "none" : gradientId,
-                "save gradient for " + uuid
-        );
-    }
-
-    private void upsert(UUID uuid, String nickText, String selectedGradient) {
-        String sql = """
-                INSERT INTO %s (uuid, nick_text, selected_gradient)
-                VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE
-                    nick_text = VALUES(nick_text),
-                    selected_gradient = VALUES(selected_gradient)
-                """.formatted(table);
-
-        executeUpdate(
-                sql,
-                uuid,
-                nickText == null ? "" : nickText,
-                selectedGradient == null || selectedGradient.isBlank()
-                        ? "none"
-                        : selectedGradient,
-                "save nickname data for " + uuid
-        );
-    }
-
-    private void executeUpdate(
-            String sql,
-            UUID uuid,
-            String value,
-            String action
-    ) {
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, uuid.toString());
-            statement.setString(2, value);
-            statement.executeUpdate();
-        } catch (SQLException exception) {
-            throw databaseException(action, exception);
-        }
-    }
-
-    private void executeUpdate(
-            String sql,
-            UUID uuid,
-            String firstValue,
-            String secondValue,
-            String action
-    ) {
-        try (Connection connection = openConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setString(1, uuid.toString());
-            statement.setString(2, firstValue);
-            statement.setString(3, secondValue);
-            statement.executeUpdate();
-        } catch (SQLException exception) {
-            throw databaseException(action, exception);
+        switch (mode) {
+            case DATABASE -> databaseStore.setSelectedGradient(uuid, gradientId);
+            case JSON -> jsonStore.setSelectedGradient(uuid, gradientId);
+            default -> {
+                writeToDatabase(() -> databaseStore.setSelectedGradient(uuid, gradientId));
+                writeToJson(() -> jsonStore.setSelectedGradient(uuid, gradientId));
+            }
         }
     }
 
     public synchronized void resetNickData(UUID uuid) {
         ensureOpen();
-        upsert(uuid, "", "none");
+
+        switch (mode) {
+            case DATABASE -> databaseStore.resetNickData(uuid);
+            case JSON -> jsonStore.resetNickData(uuid);
+            default -> {
+                writeToDatabase(() -> databaseStore.resetNickData(uuid));
+                writeToJson(() -> jsonStore.resetNickData(uuid));
+            }
+        }
     }
 
     public synchronized Map<UUID, NickEntry> getEntries() {
-        Map<UUID, NickEntry> result = new HashMap<>();
         if (closed) {
-            return result;
+            return new HashMap<>();
         }
 
-        String sql = "SELECT uuid, nick_text, selected_gradient FROM " + table;
-
-        try (Connection connection = openConnection();
-             Statement statement = connection.createStatement();
-             ResultSet rows = statement.executeQuery(sql)) {
-            while (rows.next()) {
-                try {
-                    result.put(
-                            UUID.fromString(rows.getString("uuid")),
-                            new NickEntry(
-                                    rows.getString("nick_text"),
-                                    rows.getString("selected_gradient")
-                            )
-                    );
-                } catch (IllegalArgumentException exception) {
-                    plugin.getLogger().warning(
-                            "Invalid UUID in nickname database: " + rows.getString("uuid")
-                    );
-                }
+        switch (mode) {
+            case DATABASE -> {
+                return databaseStore.getEntries();
             }
-        } catch (SQLException exception) {
-            throw databaseException("load nickname entries", exception);
+            case JSON -> {
+                return jsonStore.getEntries();
+            }
+            default -> {
+                Map<UUID, NickEntry> merged = new HashMap<>(jsonStore.getEntries());
+                if (databaseStore != null) {
+                    try {
+                        merged.putAll(databaseStore.getEntries());
+                    } catch (RuntimeException exception) {
+                        markDatabaseFailed(exception, "load nickname entries");
+                    }
+                }
+                return merged;
+            }
         }
-
-        return result;
     }
 
     public synchronized void close() {
+        if (closed) {
+            return;
+        }
         closed = true;
+
+        if (databaseStore != null) {
+            databaseStore.close();
+        }
+        jsonStore.close();
     }
 
     private void ensureOpen() {
@@ -233,17 +230,37 @@ public class NickDataManager {
         }
     }
 
-    private IllegalStateException databaseException(String action, SQLException cause) {
-        plugin.getLogger().severe("Failed to " + action + ": " + cause.getMessage());
-        return new IllegalStateException("Could not " + action + ".", cause);
+    private void writeToDatabase(Runnable task) {
+        if (databaseStore == null) {
+            return;
+        }
+        try {
+            task.run();
+            databaseFailed = false;
+        } catch (RuntimeException exception) {
+            markDatabaseFailed(exception, null);
+        }
     }
 
-    private String validateTableName(String value) {
-        if (value == null || !value.matches("[A-Za-z0-9_]+")) {
-            throw new IllegalArgumentException(
-                    "Database.table must contain only letters, numbers, and underscores."
-            );
+    private void writeToJson(Runnable task) {
+        try {
+            task.run();
+        } catch (RuntimeException exception) {
+            plugin.getLogger().severe(
+                    "Could not save the JSON backup: " + exception.getMessage());
         }
-        return value;
+    }
+
+    private void markDatabaseFailed(RuntimeException exception, String action) {
+        if (databaseFailed) {
+            return;
+        }
+        databaseFailed = true;
+        plugin.getLogger().severe(
+                "Database unavailable"
+                        + (action == null ? "" : " (" + action + ")")
+                        + ": " + exception.getMessage());
+        plugin.getLogger().severe(
+                "Using the local JSON backup until the database is available.");
     }
 }
