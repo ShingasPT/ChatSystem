@@ -52,9 +52,9 @@ This keeps player-specific settings separate from the chat presentation layer.
 
 ## PlaceholderAPI
 
-ChatSystem declares PlaceholderAPI as a required dependency and includes a custom PlaceholderAPI expansion.
+ChatSystem ships a custom PlaceholderAPI expansion (`ChatSystemExpansion`), exposing nickname and chat-related information to other plugins that support PlaceholderAPI.
 
-This allows nickname and chat-related information to be exposed to other plugins that support PlaceholderAPI.
+PlaceholderAPI is declared as a **soft** dependency (`softdepend`), not a hard one. The plugin loads without it; the expansion and the placeholder helpers simply resolve to nothing until PlaceholderAPI is installed.
 
 ## Architecture
 
@@ -69,13 +69,45 @@ me.shingas.chatSystem
 
 The main class initializes storage, gradient synchronization, managers, listeners, commands, and periodic configuration updates.
 
+## Dependencies
+
+ChatSystem is the only project in this set that ships a shaded (fat) JAR, so the MySQL driver and the connection pool are bundled into the plugin itself rather than downloaded at runtime.
+
+### Bundled in the JAR (Shadow)
+
+These are declared as `implementation` and shaded by the `com.gradleup.shadow` plugin, with `archiveClassifier` cleared so `shadowJar` is the final artifact:
+
+| Dependency | Version | Purpose |
+|---|---|---|
+| `com.mysql:mysql-connector-j` | 9.2.0 | MySQL driver for the database layer |
+| `com.zaxxer:HikariCP` | 6.3.0 | Connection pooling for the database layer |
+
+Because these are bundled, `plugin.yml` has **no** `libraries:` block — nothing is downloaded at server startup.
+
+### Compile-only (provided by the server)
+
+| Dependency | Version | Notes |
+|---|---|---|
+| `io.papermc.paper:paper-api` | `26.2.build.+` | Paper API, provided at runtime by the server |
+| `me.clip:placeholderapi` | 2.12.2 | Requires `https://repo.extendedclip.com/releases/` |
+
+### Runtime plugin dependencies
+
+Declared in `plugin.yml`:
+
+| Plugin | Declaration | Effect |
+|---|---|---|
+| PlaceholderAPI | `softdepend` | Enables the bundled expansion and placeholder resolution |
+| LuckPerms | `softdepend` | Permission provider; the plugin itself only calls Bukkit's `hasPermission`, so any permission plugin works |
+
+Gson is used by `JsonNickDataStore` but is **not** declared as a direct dependency — it resolves transitively through `paper-api` and is supplied by the server at runtime.
+
 ## Requirements
 
 - Minecraft/Paper 26.2
-- PlaceholderAPI
-- Java
+- Java 25
 
-LuckPerms is supported as a soft dependency.
+PlaceholderAPI is optional but recommended. LuckPerms is supported as a soft dependency and is not required, since permissions are read through Bukkit's permission system.
 
 The plugin declares Folia support.
 
@@ -99,7 +131,7 @@ build/libs/
 
 ## Installation
 
-1. Install PlaceholderAPI.
+1. Optionally install PlaceholderAPI to enable the bundled expansion.
 2. Place `ChatSystem.jar` into the server's `plugins` directory.
 3. Start the server.
 4. Configure `config.yml` and `gradients.yml`.
